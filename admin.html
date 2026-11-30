@@ -297,6 +297,19 @@ h3.sec{font-size:16px;margin:0 0 10px}
   var COPIED_KEY = "kouka-admin-copied";
   function copiedMap() { try { return JSON.parse(K.load(COPIED_KEY) || "{}"); } catch (_) { return {}; } }
   function markCopied(key) { var m = copiedMap(); m[key] = new Date().toISOString(); K.store(COPIED_KEY, JSON.stringify(m)); }
+  var PAPER_KEY = "kouka-print-paper";
+  function paper() { return K.load(PAPER_KEY) === "A3" ? "A3" : "A4"; }
+  function paperSelHtml() {
+    var v = paper();
+    return '<label class="hint" style="display:inline-flex;align-items:center;gap:6px">用紙<select class="paperSel" aria-label="印刷する用紙サイズ" style="padding:4px 8px;font-size:14px">' +
+      '<option value="A4"' + (v === "A4" ? " selected" : "") + '>A4</option><option value="A3"' + (v === "A3" ? " selected" : "") + ">A3</option></select></label>";
+  }
+  document.addEventListener("change", function (e) {
+    if (!e.target.classList || !e.target.classList.contains("paperSel")) return;
+    K.store(PAPER_KEY, e.target.value);
+    Array.prototype.forEach.call(document.querySelectorAll(".paperSel"), function (s) { s.value = e.target.value; });
+    toast("印刷の用紙を " + e.target.value + " にしました（プリンターの用紙も " + e.target.value + " を選んでください）");
+  });
   function names() { try { return JSON.parse(K.load(NAMES_KEY) || "{}"); } catch (_) { return {}; } }
 
   /* ---------- ログイン ---------- */
@@ -401,13 +414,13 @@ h3.sec{font-size:16px;margin:0 0 10px}
       '<div class="tile first"><div class="k">第1次計の平均</div><div class="v num">' + fmtNum(avg(firstS)) + "<small>/ " + max + "</small></div></div>" +
       "</div>" +
       '<div class="toolbar"><span class="sp hint">' + (p.is_open ? "🟢 職員の入力を受付中" : "⚪ 受付は終了しています（職員は入力できません）") + '　行をクリックすると内容の確認・第1次評価・コメント入力ができます。</span>' +
-      '<button class="btn small" id="printAll">全員分を印刷</button><button class="btn small" id="csvBtn">CSV（Excel）出力</button></div>' +
+      paperSelHtml() + '<button class="btn small" id="printAll">全員分を印刷</button><button class="btn small" id="csvBtn">CSV（Excel）出力</button></div>' +
       '<div class="tablebox"><table class="list"><thead><tr><th>氏名</th><th>状態</th><th class="r">本人計</th><th class="r">第1次計</th><th class="r">差</th><th>提出日時</th><th class="c">仮の評価</th><th class="c">コメント</th></tr></thead><tbody>' +
       (body || '<tr><td colspan="8" class="muted">職員が登録されていません。「職員とURL」タブで登録してください。</td></tr>') + "</tbody></table></div>";
     $("printAll").onclick = function () {
       var list = rows.map(function (s) { return { period: p, staffName: s.name, ev: evalOf(p.id, s.id) }; }).filter(function (o) { return o.ev; });
       if (!list.length) { toast("印刷できる考課表がまだありません"); return; }
-      K.printSheets(list);
+      K.printSheets(list, paper());
     };
     $("csvBtn").onclick = function () { exportCsv(p, rows); };
   }
@@ -481,7 +494,7 @@ h3.sec{font-size:16px;margin:0 0 10px}
     var draftMode = D.mode === "draft";
     var html = '<div class="dhead"><button class="btn small" id="backBtn">← 一覧へ</button><h2>' + esc(s.name) + '</h2><span class="badge ' + st.cls + '">' + st.label + "</span>" +
       '<span class="sp hint">' + esc(p.title) + (ev && ev.submitted_at ? "・提出 " + esc(K.fmtDateTime(ev.submitted_at)) : "") + "</span>" +
-      '<button class="btn small" id="printOne">印刷（紙と同じ形）</button>' +
+      paperSelHtml() + '<button class="btn small" id="printOne">印刷（紙と同じ形）</button>' +
       (ev && ev.status === "submitted" ? '<button class="btn small" id="returnBtn">本人に差し戻す</button>' : "") +
       (ev && ev.status !== "submitted" ? '<button class="btn small" id="markSubBtn">提出済みにする</button>' : "") + "</div>";
 
@@ -607,7 +620,7 @@ h3.sec{font-size:16px;margin:0 0 10px}
       D.dirty = true; renderDetail(); toast(cd + " 項目をコピーしました（面談で変わったところを直してください）"); return;
     }
     if (b.id === "backBtn") { if (!confirmLeaveDetail()) return; S.tab = "list"; S.detail = null; render(); return; }
-    if (b.id === "printOne") { K.printSheets([{ period: p, staffName: s.name, ev: Object.assign({}, evalOf(p.id, s.id) || {}, D.v) }]); return; }
+    if (b.id === "printOne") { K.printSheets([{ period: p, staffName: s.name, ev: Object.assign({}, evalOf(p.id, s.id) || {}, D.v) }], paper()); return; }
     if (b.id === "copySelf") {
       var c = 0;
       p.items.forEach(function (it) { if (!D.v.first_scores[it.no] && D.v.self_scores[it.no]) { D.v.first_scores[it.no] = D.v.self_scores[it.no]; c++; } });
@@ -688,6 +701,7 @@ h3.sec{font-size:16px;margin:0 0 10px}
     var box = $("printArea");
     if (!box) { box = document.createElement("div"); box.id = "printArea"; document.body.appendChild(box); }
     box.innerHTML = html;
+    K.setPaper("A4");
     document.body.classList.add("printing");
     setTimeout(function () { window.print(); setTimeout(function () { document.body.classList.remove("printing"); }, 300); }, 60);
   }

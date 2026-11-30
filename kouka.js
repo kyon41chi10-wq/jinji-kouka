@@ -163,11 +163,23 @@ var KOUKA = (function () {
     if (keep == null) box.removeAttribute("style"); else box.setAttribute("style", keep);
   }
 
-  function printSheets(list) {
+  /* 用紙サイズ：A4はそのまま、A3は同じ並びのまま√2倍に拡大してA3縦に印刷 */
+  var PAPER = {
+    A4: "@media print{@page{size:A4 portrait;margin:9mm 11mm}}",
+    A3: "@media print{@page{size:A3 portrait;margin:12.7mm 15.6mm}body.printing #printArea{zoom:1.4142}}"
+  };
+  function setPaper(size) {
+    var st = $("printPaperStyle");
+    if (!st) { st = document.createElement("style"); st.id = "printPaperStyle"; document.head.appendChild(st); }
+    st.textContent = PAPER[size] || PAPER.A4;
+  }
+
+  function printSheets(list, size) {
     var box = $("printArea");
     if (!box) { box = document.createElement("div"); box.id = "printArea"; document.body.appendChild(box); }
     box.innerHTML = list.map(renderPrint).join("");
     fitSheets(box);
+    setPaper(size);
     document.body.classList.add("printing");
     setTimeout(function () {
       window.print();
@@ -178,6 +190,6 @@ var KOUKA = (function () {
   return {
     SCALE: SCALE, CIRCLED: CIRCLED, $: $, esc: esc, nl2br: nl2br, store: store, load: load, rpc: rpc,
     qLabel: qLabel, total: total, todayISO: todayISO, fmtMD: fmtMD, fmtYMD: fmtYMD, fmtDateTime: fmtDateTime,
-    yearsText: yearsText, groupItems: groupItems, renderPrint: renderPrint, printSheets: printSheets, fitSheets: fitSheets
+    yearsText: yearsText, groupItems: groupItems, renderPrint: renderPrint, printSheets: printSheets, fitSheets: fitSheets, setPaper: setPaper
   };
 })();
